@@ -66,7 +66,9 @@ python3 ~/.archon/workflows/tasks/compile-phase-tasks/tools/seed_memory.py .
 
 ## Wiring a repo
 
-Use `tools/new_project.py --repo REPO --alias ALIAS [--lang go] [--dry-run]` (2026-10-17). It
+Use `tools/new_project.py --repo REPO --alias ALIAS [--lang rust] [--dry-run]` (2026-10-17; without `--lang`
+the language is detected from `go.mod`, `Cargo.toml`, the Python files or the PRD, and nothing is
+assumed when unknown). It
 refuses while an Archon run is live, registers the project, gives it its **own** read and write
 tokens (`remote:archon_read_<alias>`, `RASRS_<ALIAS>_READ_TOKEN`, …), so one project's coders
 cannot read another's memory, writes a starter `.archon/` config for the language when missing, and

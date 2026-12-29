@@ -81,7 +81,7 @@ def test_python_starter_runs_the_suite_with_uv_and_guards_whole_runs():
 
 
 def test_other_languages_get_an_empty_starter():
-    assert np.starter("rust") == {}
+    assert np.starter("elixir") == {}
 
 
 def test_an_alias_registered_to_another_repo_is_refused(tmp_path):
@@ -98,3 +98,25 @@ def test_starters_name_the_whole_suite_so_task_gates_leave_it_out():
         cfg = np.starter(lang)
         assert cfg["suite_commands"] == [suite]
         assert set(cfg["suite_commands"]) <= set(cfg["phase_validation"])
+
+
+def test_rust_starter_has_cargo_gates():
+    s = np.starter("rust")
+    assert s["suite_commands"] == ["cargo test --workspace --locked"]
+    assert any(c.startswith("cargo clippy") for c in s["phase_validation"])
+    assert not any(c.startswith("go ") for c in s["phase_validation"])
+
+
+@pytest.mark.parametrize("files,expected", [
+    ({"Cargo.toml": ""}, "rust"),
+    ({"go.mod": ""}, "go"),
+    ({"pyproject.toml": ""}, "python"),
+    ({"docs/PRD.md": "Implementation language: Rust\n"}, "rust"),
+    ({}, ""),
+    ({"go.mod": "", "Cargo.toml": ""}, ""),
+])
+def test_language_is_detected_not_assumed(tmp_path, files, expected):
+    for name, text in files.items():
+        (tmp_path / name).parent.mkdir(parents=True, exist_ok=True)
+        (tmp_path / name).write_text(text)
+    assert np.detect_lang(tmp_path) == expected
