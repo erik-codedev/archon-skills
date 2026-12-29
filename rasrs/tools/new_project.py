@@ -1,6 +1,6 @@
 """Wire a new repo to Archon, the coding loop and the local rasrs memory server, in one call.
 
-    python3 new_project.py --repo PATH --alias ALIAS [--name NAME] [--lang go] [--dry-run]
+    python3 new_project.py --repo PATH --alias ALIAS [--name NAME] [--lang rust] [--dry-run]
 
 Steps, each skipped when already done:
   1. refuse while an Archon run is running or paused (the server stops briefly);
@@ -104,6 +104,21 @@ GO_LIST = ("go list -f '{{.ImportPath}}{{\"\\t\"}}{{.Dir}}{{\"\\t\"}}{{join .Imp
            "{{join .TestImports \" \"}} {{join .XTestImports \" \"}}' ./...")
 
 
+MARKERS = {"go": ("go.mod",), "rust": ("Cargo.toml",),
+           "python": ("pyproject.toml", "setup.py", "setup.cfg", "requirements.txt")}
+
+
+def detect_lang(repo: Path) -> str:
+    """go, rust or python from the repo's marker files, else from the PRD's "Implementation language:"
+    line (a new project has no code yet); "" when unknown or mixed, so no language's gates are assumed."""
+    found = [lang for lang, files in MARKERS.items() if any((repo / f).exists() for f in files)]
+    if not found and (prd := repo / "docs" / "PRD.md").is_file():
+        said = {x.lower() for x in re.findall(r"^Implementation language:\s*(\w+)\s*$",
+                                             prd.read_text(encoding="utf-8"), re.MULTILINE | re.IGNORECASE)}
+        found = [lang for lang in MARKERS if lang in said]
+    return found[0] if len(found) == 1 else ""
+
+
 def starter(lang: str) -> dict:
     """A coding-loop.json starter with the language's gates; {} when there is none for it."""
     if lang == "python":  # uv + pytest, tests named by file
@@ -115,6 +130,14 @@ def starter(lang: str) -> dict:
                                       "suite itself; run your test file (uv run pytest -q tests/test_x.py), add "
                                       "-k NAME, or pipe through | tail -n 60"}],
             "plan_lint": {"test_filter_flag": "-k"},
+        }
+    if lang == "rust":  # tests live in separate files; the coding loop knows cargo's whole-suite shape
+        return {
+            "phase_validation": ["cargo fmt --all -- --check",
+                                 "cargo clippy --workspace --all-targets --locked -- -D warnings",
+                                 "cargo test --workspace --locked"],
+            "suite_commands": ["cargo test --workspace --locked"],
+            "post_coder": [{"glob": "*.rs", "command": "rustfmt --edition 2024 {files}"}],
         }
     if lang != "go":
         return {}
@@ -220,7 +243,8 @@ def main() -> None:
     ap.add_argument("--repo", required=True, type=Path)
     ap.add_argument("--alias", required=True)
     ap.add_argument("--name", help="project name (default: <alias>-project; must differ from the alias)")
-    ap.add_argument("--lang", default="go", help="starter gates for this language (go, python; others get none)")
+    ap.add_argument("--lang", help="starter gates for this language (go, python, rust; others get none). "
+                                   "Default: detected from the repo")
     ap.add_argument("--dry-run", action="store_true", help="show what would change; touch nothing")
     ap.add_argument("--no-repo-files", action="store_true",
                     help="write no .archon/ files in the repo (the workflows read the shared list instead)")
@@ -242,7 +266,7 @@ def main() -> None:
         env = status.read_env()
         need_tokens = not (env.get(n["read_env"]) and env.get(n["write_env"]))
         loop_p, comp_p = repo / ".archon" / "coding-loop.json", repo / ".archon" / "compile-phase-tasks.json"
-        loop = json.loads(loop_p.read_text()) if loop_p.exists() else starter(a.lang)
+        loop = json.loads(loop_p.read_text()) if loop_p.exists() else starter(a.lang or detect_lang(repo))
         comp = json.loads(comp_p.read_text()) if comp_p.exists() else {}
         loop2, comp2 = wire(loop, comp, alias)
         plan = [f"register project {name!r} (alias {alias})" if not mine else f"project {alias} is registered",
