@@ -18,7 +18,8 @@ Claude Code skills for running Archon workflows, one folder per skill (each hold
 | `plan-query` | Look up a task, rule, clarification, decision or contract by id |
 | `phase-creator` | Write a new phase document for a named project and register it so compile-phase-tasks can start on it |
 | `run-inspect` | Summarise a project's workflow state and run folders, read-only |
+| `qikrelay-coding` | Write QikRelay code without blocked commands or retyped boilerplate: run one test, search library source, guard rules |
 
 Install one skill: `cp -R <skill> ~/.claude/skills/`.
 
-Tests (for the ten skills with scripts): `uv run --with pytest pytest -q -p no:cacheprovider tests/<skill>` (add `--with jsonschema` for `phase-creator`, so its language check is tested too)
+Tests (for the eleven skills with scripts): `uv run --with pytest pytest -q -p no:cacheprovider tests/<skill>` (add `--with jsonschema` for `phase-creator`, so its language check is tested too)
